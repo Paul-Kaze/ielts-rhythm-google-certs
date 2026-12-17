@@ -25,9 +25,19 @@ jobs:
           mv certs.json.new certs.json
       - name: Commit when changed
         run: |
-          if git diff --quiet -- certs.json; then echo 'no change'; exit 0; fi
           git config user.name 'github-actions[bot]'
           git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
-          git add certs.json
-          git commit -m "Update Google OAuth certs"
-          git push
+          changed=0
+          if ! git diff --quiet -- certs.json; then
+            git add certs.json
+            git commit -m "Update Google OAuth certs"
+            changed=1
+          fi
+          month=$(date -u +%Y-%m)
+          if [ ! -f last-seen.txt ] || [ "$(cat last-seen.txt)" != "$month" ]; then
+            echo "$month" > last-seen.txt
+            git add last-seen.txt
+            git commit -m "Keepalive $month"
+            changed=1
+          fi
+          if [ "$changed" = "1" ]; then git push; else echo 'no change'; fi
