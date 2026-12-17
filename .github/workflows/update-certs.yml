@@ -1,0 +1,33 @@
+name: Update Google OAuth certs
+
+on:
+  schedule:
+    - cron: '*/15 * * * *'
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fetch Google OAuth public certs
+        run: |
+          curl -fsS --max-time 20 https://www.googleapis.com/oauth2/v1/certs -o certs.json.new
+          python3 - <<'PY'
+          import json
+          d = json.load(open('certs.json.new'))
+          assert isinstance(d, dict) and len(d) >= 1, 'bad certs payload'
+          assert all(isinstance(k, str) and isinstance(v, str) and v.startswith('-----BEGIN CERTIFICATE-----') for k, v in d.items()), 'bad certs entry'
+          PY
+          mv certs.json.new certs.json
+      - name: Commit when changed
+        run: |
+          if git diff --quiet -- certs.json; then echo 'no change'; exit 0; fi
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git add certs.json
+          git commit -m "Update Google OAuth certs"
+          git push
